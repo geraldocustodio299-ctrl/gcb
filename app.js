@@ -1,0 +1,70 @@
+const sb = supabase.createClient(GCB.SUPABASE_URL, GCB.SUPABASE_ANON_KEY);
+const $ = s => document.querySelector(s), au = $("#au");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+let tracks = [], artists = [], queue = [], idx = -1, shuf = false, rep = false, gen = "Todas", term = "", failed = false;
+
+async function load() {
+  const [a, t] = await Promise.all([
+    sb.from("artists").select("*").order("name"),
+    sb.from("tracks").select("*, artists(name)").eq("published", true).order("created_at", { ascending: false })
+  ]);
+  failed = !!(a.error || t.error);
+  artists = a.data || [];
+  tracks = (t.data || []).map(x => ({ ...x, artist: x.artists?.name || "Artista desconhecido" }));
+  render();
+}
+const cover = (url, txt, cls = "cv") => url ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy">` : `<div class="${cls}">${esc((txt || "").slice(0, 1).toUpperCase())}</div>`;
+const row = t => `<button class="row" data-t="${t.id}">${cover(t.cover_url, t.title)}<div class="m"><b>${esc(t.title)}</b><span>${esc(t.artist)}${t.genre ? ", " + esc(t.genre) : ""}</span></div><i class="go">Ouvir</i></button>`;
+const list = a => a.length ? a.map(row).join("") : `<p class="empty">Ainda não há músicas aqui.</p>`;
+const card = a => `<a href="#" data-a="${esc(a.id)}">${cover(a.photo_url, a.name, "cv")}<b>${esc(a.name)}</b></a>`;
+const grid = a => a.length ? `<div class="grid">${a.map(card).join("")}</div>` : `<p class="empty">Ainda não há artistas.</p>`;
+const err = () => failed ? `<div class="note">Não foi possível carregar os conteúdos. Confirma o ficheiro js/config.js e a ligação à internet.</div>` : "";
+
+const V = {
+  inicio: () => `<h1>Música de Angola e de África</h1><p class="lead">Faixas, artistas e novidades, com a autorização de quem as faz.</p><button class="btn" data-go="musicas">Ver músicas</button>${err()}<h2>Últimas músicas</h2>${list(tracks.slice(0, 8))}<h2>Artistas</h2>${grid(artists.slice(0, 6))}`,
+  musicas: () => { const gs = ["Todas", ...new Set(tracks.map(t => t.genre).filter(Boolean))]; return `<h1>Música</h1>${err()}<div class="chips">${gs.map(g => `<button class="chip ${g === gen ? "on" : ""}" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>${list(cur())}`; },
+  artistas: () => `<h1>Artistas</h1>${err()}${grid(artists)}`,
+  pesquisa: () => { const n = norm(term), t = tracks.filter(x => norm(x.title + " " + x.artist + " " + x.genre).includes(n)), a = artists.filter(x => norm(x.name).includes(n)); return `<h1>Resultados para “${esc(term)}”</h1><h2>Músicas</h2>${t.length ? t.map(row).join("") : '<p class="empty">Nenhuma música encontrada.</p>'}<h2>Artistas</h2>${a.length ? grid(a) : '<p class="empty">Nenhum artista encontrado.</p>'}`; },
+  direitos: () => `<h1>Direitos de autor</h1><p class="lead">Só publicamos áudio, capas e letras com autorização do titular. Quando não há autorização, mostramos apenas ligações para as plataformas oficiais.</p><div class="note">Se és titular de direitos e queres que um conteúdo seja analisado ou retirado, escreve-nos para o contacto indicado na página Sobre.</div>`,
+  sobre: () => `<h1>Sobre o GCB</h1><p class="lead">O Geraldo Custódio Blog é um portal de música independente, gratuito, feito em Angola para quem ouve música de Angola, de África e do resto do mundo.</p><h2>Contactos</h2><p><a href="tel:+244935366319">935 366 319</a><br><a href="tel:+244931422619">931 422 619</a></p>`
+};
+const cur = () => gen === "Todas" ? tracks : tracks.filter(t => t.genre === gen);
+function route() { const r = (location.hash || "#inicio").slice(1); return V[r] ? r : "inicio"; }
+function render() {
+  const k = route(); $("#app").innerHTML = V[k]();
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === k));
+  const src = k === "musicas" ? cur() : k === "pesquisa" ? tracks.filter(x => norm(x.title + " " + x.artist + " " + x.genre).includes(norm(term))) : k === "inicio" ? tracks.slice(0, 8) : tracks;
+  document.querySelectorAll("[data-t]").forEach(e => e.onclick = () => play(src, e.dataset.t));
+  document.querySelectorAll("[data-g]").forEach(e => e.onclick = () => { gen = e.dataset.g; render(); });
+  document.querySelectorAll("[data-go]").forEach(e => e.onclick = () => location.hash = e.dataset.go);
+  document.querySelectorAll("[data-a]").forEach(e => e.onclick = ev => { ev.preventDefault(); term = artists.find(x => x.id === e.dataset.a).name; $("#q").value = term; location.hash = "pesquisa"; render(); });
+}
+addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
+$("#q").addEventListener("input", e => { term = e.target.value.trim(); if (!term) { location.hash = "inicio"; return; } if (location.hash !== "#pesquisa") location.hash = "pesquisa"; else render(); });
+
+// Leitor: fica fora da área que muda, por isso não pára ao navegar.
+const fmt = s => isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "0:00";
+const msg = m => $("#msg").textContent = m;
+function play(l, id) { queue = l.slice(); idx = queue.findIndex(t => t.id === id); load1(); }
+function load1() {
+  const t = queue[idx]; if (!t) return;
+  $("#pt").textContent = t.title; $("#pa").textContent = t.artist;
+  $("#pc").outerHTML = cover(t.cover_url, t.title).replace('class="cv"', 'class="cv" id="pc"');
+  msg(""); $("#sk").value = 0; au.src = t.audio_url;
+  au.play().catch(() => msg("Toca em Ouvir para começar."));
+}
+function step(d) { if (!queue.length) return; idx = shuf && queue.length > 1 ? (idx + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length : (idx + d + queue.length) % queue.length; load1(); }
+$("#pp").onclick = () => { if (!queue.length) return msg("Escolhe uma música primeiro."); au.paused ? au.play().catch(() => msg("Erro ao reproduzir.")) : au.pause(); };
+$("#nx").onclick = () => step(1); $("#pv").onclick = () => step(-1);
+$("#sh").onclick = e => { shuf = !shuf; e.currentTarget.classList.toggle("on", shuf); e.currentTarget.setAttribute("aria-pressed", shuf); };
+$("#rp").onclick = e => { rep = !rep; e.currentTarget.classList.toggle("on", rep); e.currentTarget.setAttribute("aria-pressed", rep); };
+$("#vo").oninput = e => au.volume = +e.target.value; au.volume = .8;
+$("#sk").oninput = e => { if (au.duration) au.currentTime = au.duration * e.target.value / 100; };
+au.onplay = () => { $("#pp").textContent = "Pausar"; document.body.classList.add("playing"); };
+au.onpause = () => { $("#pp").textContent = "Ouvir"; document.body.classList.remove("playing"); };
+au.ontimeupdate = () => { $("#cu").textContent = fmt(au.currentTime); if (au.duration) $("#sk").value = au.currentTime / au.duration * 100; };
+au.onloadedmetadata = () => $("#du").textContent = fmt(au.duration);
+au.onended = () => { if (rep && queue.length === 1) { au.currentTime = 0; au.play(); } else if (rep || shuf || idx < queue.length - 1) step(1); };
+au.onerror = () => { if (au.getAttribute("src")) msg("Este ficheiro de áudio não está disponível."); };
+load();

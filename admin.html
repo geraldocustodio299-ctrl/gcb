@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Painel GCB</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="logo" href="index.html"><b>GCB</b><span><small>Painel de gestão</small></span></a><button class="btn alt" id="out" hidden>Terminar sessão</button></header>
+<main>
+<form id="pin" class="box" style="max-width:380px" hidden>
+<h1 style="font-size:26px">Código de acesso</h1>
+<label for="pn">Código</label><input id="pn" type="password" inputmode="numeric" autocomplete="off" required>
+<p><button class="btn" type="submit">Continuar</button></p><div class="st" id="ps" role="status"></div>
+</form>
+<form id="login" class="box" style="max-width:380px" hidden>
+<h1 style="font-size:26px">Entrar</h1>
+<label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
+<label for="pw">Palavra-passe</label><input id="pw" type="password" autocomplete="current-password" required>
+<p><button class="btn" type="submit">Entrar</button></p><div class="st" id="ls" role="status"></div>
+</form>
+<div id="panel" hidden>
+<form id="fa" class="box"><h2 style="margin-top:0">Novo artista</h2>
+<label for="an">Nome artístico</label><input id="an" type="text" maxlength="120" required>
+<label for="ab">Biografia (opcional, só com factos confirmados)</label><textarea id="ab" rows="3"></textarea>
+<label for="ap">Fotografia (opcional, JPG, PNG ou WebP, até 5 MB)</label><input id="ap" type="file" accept="image/jpeg,image/png,image/webp">
+<p><button class="btn" type="submit">Guardar artista</button></p><div class="st" id="as" role="status"></div></form>
+
+<form id="ft" class="box"><h2 style="margin-top:0">Nova música</h2>
+<label for="tt">Título</label><input id="tt" type="text" maxlength="160" required>
+<label for="tr">Artista</label><select id="tr" required></select>
+<label for="tg">Género</label><input id="tg" type="text" maxlength="40" placeholder="Afrobeat, Kizomba, Rap…">
+<label for="tf">Ficheiro de áudio (MP3, M4A, AAC, OGG ou WAV, até 50 MB)</label><input id="tf" type="file" accept="audio/*" required>
+<label for="tc">Capa (opcional, JPG, PNG ou WebP, até 5 MB)</label><input id="tc" type="file" accept="image/jpeg,image/png,image/webp">
+<label for="tx">Origem da autorização (quem autorizou e como)</label><input id="tx" type="text" maxlength="300" required>
+<label class="chk"><input id="tk" type="checkbox" required><span>Confirmo que tenho autorização do titular para publicar este áudio e esta capa.</span></label>
+<p><button class="btn" type="submit">Publicar música</button></p><div class="st" id="ts" role="status"></div></form>
+
+<h2>Músicas</h2><div id="lst"></div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

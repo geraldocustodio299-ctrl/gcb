@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GCB, Geraldo Custódio Blog</title>
+<meta name="description" content="Música de Angola e de África: faixas, artistas e novidades no Geraldo Custódio Blog.">
+<meta property="og:title" content="GCB, Geraldo Custódio Blog"><meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%230e0c14'/%3E%3Crect x='10' y='20' width='6' height='12' rx='3' fill='%23FFB627'/%3E%3Crect x='21' y='8' width='6' height='32' rx='3' fill='%23FF3D81'/%3E%3Crect x='32' y='16' width='6' height='20' rx='3' fill='%2300CFFF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+</head>
+<body>
+<header>
+<a class="logo" href="#inicio" aria-label="GCB, início"><svg width="40" height="40" viewBox="0 0 48 48" class="bars" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF3D81"/><stop offset=".55" stop-color="#8B45FF"/><stop offset="1" stop-color="#00CFFF"/></linearGradient></defs><rect x="3" y="22" width="6" height="14" rx="3" fill="#FFB627"/><rect x="12" y="12" width="6" height="30" rx="3" fill="url(#lg)"/><rect x="21" y="4" width="6" height="40" rx="3" fill="url(#lg)"/><rect x="30" y="14" width="6" height="26" rx="3" fill="url(#lg)"/><rect x="39" y="24" width="6" height="12" rx="3" fill="#20D6A0"/></svg><span><b>GCB</b><small>Geraldo Custódio Blog</small></span></a>
+<nav id="nav"><a href="#inicio" data-r="inicio">Início</a><a href="#musicas" data-r="musicas">Música</a><a href="#artistas" data-r="artistas">Artistas</a><a href="#direitos" data-r="direitos">Direitos de autor</a><a href="#sobre" data-r="sobre">Sobre</a></nav>
+<input id="q" type="search" placeholder="Pesquisar música ou artista" aria-label="Pesquisar">
+</header>
+<main id="app"><p class="empty">A carregar…</p></main>
+<footer>GCB, Geraldo Custódio Blog. Todos os conteúdos são publicados com autorização dos titulares.</footer>
+<div id="pl"><div class="in">
+<div class="now"><div class="cv" id="pc"></div><div><b id="pt">Nenhuma faixa seleccionada</b><span id="pa">Escolhe uma música da lista</span></div></div>
+<div class="ctl"><button id="pv">Anterior</button><button id="pp" class="main">Ouvir</button><button id="nx">Seguinte</button><button id="sh" aria-pressed="false">Aleatório</button><button id="rp" aria-pressed="false">Repetir</button></div>
+<div class="bar"><span id="cu">0:00</span><input type="range" id="sk" min="0" max="100" value="0" aria-label="Progresso"><span id="du">0:00</span><input type="range" id="vo" min="0" max="1" step=".05" value=".8" aria-label="Volume"></div>
+<div id="msg" role="status"></div>
+</div></div>
+<audio id="au" preload="none"></audio>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
