@@ -14,7 +14,9 @@ async function load() {
   tracks = (t.data || []).map(x => ({ ...x, artist: x.artists?.name || "Artista desconhecido" }));
   render();
 }
-const cover = (url, txt, cls = "cv") => url ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy">` : `<div class="${cls}">${esc((txt || "").slice(0, 1).toUpperCase())}</div>`;
+const PAL = [["#FF3D81","#8B45FF"],["#8B45FF","#00CFFF"],["#00CFFF","#20D6A0"],["#FFB627","#FF3D81"],["#20D6A0","#8B45FF"]];
+const hash = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const cover = (url, txt, cls = "cv") => { const g = PAL[hash(txt) % 5]; return url ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy">` : `<div class="${cls}" style="background:linear-gradient(135deg,${g[0]},${g[1]})">${esc((txt || "").slice(0, 1).toUpperCase())}</div>`; };
 const row = t => `<button class="row" data-t="${t.id}">${cover(t.cover_url, t.title)}<div class="m"><b>${esc(t.title)}</b><span>${esc(t.artist)}${t.genre ? ", " + esc(t.genre) : ""}</span></div><i class="go">Ouvir</i></button>`;
 const list = a => a.length ? a.map(row).join("") : `<p class="empty">Ainda não há músicas aqui.</p>`;
 const card = a => `<a href="#" data-a="${esc(a.id)}">${cover(a.photo_url, a.name, "cv")}<b>${esc(a.name)}</b></a>`;
@@ -22,7 +24,7 @@ const grid = a => a.length ? `<div class="grid">${a.map(card).join("")}</div>` :
 const err = () => failed ? `<div class="note">Não foi possível carregar os conteúdos. Confirma o ficheiro js/config.js e a ligação à internet.</div>` : "";
 
 const V = {
-  inicio: () => `<h1>Música de Angola e de África</h1><p class="lead">Faixas, artistas e novidades, com a autorização de quem as faz.</p><button class="btn" data-go="musicas">Ver músicas</button>${err()}<h2>Últimas músicas</h2>${list(tracks.slice(0, 8))}<h2>Artistas</h2>${grid(artists.slice(0, 6))}`,
+  inicio: () => { const f = tracks[0]; const ft = f ? `<h2>Em destaque</h2><div class="feat">${cover(f.cover_url, f.title)}<div><p class="kick">Última publicação</p><h3>${esc(f.title)}</h3><p>${esc(f.artist)}${f.genre ? ", " + esc(f.genre) : ""}</p><button class="btn" data-t="${esc(f.id)}">Ouvir agora</button></div></div>` : ""; const g = ["Afrobeat","Kizomba","Semba","Kuduro","Amapiano","Rap","Gospel","R&amp;B"].map(x => x + "<span>/</span>").join(""); return `<section class="hero"><p class="kick">Portal de música independente</p><h1>Música de <em>Angola</em> e de África, sem fronteiras.</h1><p class="lead">Faixas, artistas e novidades, publicadas com a autorização de quem as faz.</p><div class="cta"><button class="btn" data-go="musicas">Explorar músicas</button><button class="btn alt" data-go="artistas">Ver artistas</button></div></section><div class="mq"><div>${g}${g}</div></div>${err()}${ft}<h2>Últimas músicas</h2>${list(tracks.slice(0, 8))}<h2>Artistas</h2>${grid(artists.slice(0, 6))}`; },
   musicas: () => { const gs = ["Todas", ...new Set(tracks.map(t => t.genre).filter(Boolean))]; return `<h1>Música</h1>${err()}<div class="chips">${gs.map(g => `<button class="chip ${g === gen ? "on" : ""}" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>${list(cur())}`; },
   artistas: () => `<h1>Artistas</h1>${err()}${grid(artists)}`,
   pesquisa: () => { const n = norm(term), t = tracks.filter(x => norm(x.title + " " + x.artist + " " + x.genre).includes(n)), a = artists.filter(x => norm(x.name).includes(n)); return `<h1>Resultados para “${esc(term)}”</h1><h2>Músicas</h2>${t.length ? t.map(row).join("") : '<p class="empty">Nenhuma música encontrada.</p>'}<h2>Artistas</h2>${a.length ? grid(a) : '<p class="empty">Nenhum artista encontrado.</p>'}`; },
@@ -52,7 +54,7 @@ function load1() {
   $("#pt").textContent = t.title; $("#pa").textContent = t.artist;
   $("#pc").outerHTML = cover(t.cover_url, t.title).replace('class="cv"', 'class="cv" id="pc"');
   msg(""); $("#sk").value = 0; au.src = t.audio_url;
-  au.play().catch(() => msg("Toca em Ouvir para começar."));
+  au.play().catch(e => msg(e.name === "NotAllowedError" ? "Toca em Ouvir para começar." : "Este ficheiro de áudio não está disponível."));
 }
 function step(d) { if (!queue.length) return; idx = shuf && queue.length > 1 ? (idx + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length : (idx + d + queue.length) % queue.length; load1(); }
 $("#pp").onclick = () => { if (!queue.length) return msg("Escolhe uma música primeiro."); au.paused ? au.play().catch(() => msg("Erro ao reproduzir.")) : au.pause(); };
@@ -68,3 +70,21 @@ au.onloadedmetadata = () => $("#du").textContent = fmt(au.duration);
 au.onended = () => { if (rep && queue.length === 1) { au.currentTime = 0; au.play(); } else if (rep || shuf || idx < queue.length - 1) step(1); };
 au.onerror = () => { if (au.getAttribute("src")) msg("Este ficheiro de áudio não está disponível."); };
 load();
+
+// Fundo animado: ondas sonoras. Mais intensas quando há música a tocar.
+(() => {
+  const cv = document.getElementById("bg"); if (!cv) return;
+  const x = cv.getContext("2d"), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const W = [["#FF3D81", 1.0, .011, 1.0], ["#8B45FF", 1.25, .008, .7], ["#00CFFF", .75, .014, 1.3], ["#FFB627", .5, .017, .5]];
+  let w, h, t = 0, a = 1;
+  const size = () => { const d = Math.min(devicePixelRatio || 1, 1.5); w = innerWidth; h = innerHeight; cv.width = w * d; cv.height = h * d; x.setTransform(d, 0, 0, d, 0, 0); };
+  function draw() {
+    a += ((document.body.classList.contains("playing") ? 1.9 : 1) - a) * .04;
+    x.clearRect(0, 0, w, h); x.globalCompositeOperation = "lighter"; x.lineWidth = 2; x.globalAlpha = .33;
+    W.forEach((p, i) => { x.strokeStyle = p[0]; x.beginPath();
+      for (let px = 0; px <= w; px += 8) { const y = h * .34 + Math.sin(px * p[2] + t * p[3] + i * 1.7) * 46 * p[1] * a * (.55 + .45 * Math.sin(px * .004 + t * .3 + i)); px ? x.lineTo(px, y) : x.moveTo(px, y); }
+      x.stroke(); });
+    t += .018; if (!reduce) requestAnimationFrame(draw);
+  }
+  size(); addEventListener("resize", size); draw();
+})();

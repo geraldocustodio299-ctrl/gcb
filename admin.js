@@ -1,7 +1,7 @@
 const sb = supabase.createClient(GCB.SUPABASE_URL, GCB.SUPABASE_ANON_KEY);
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const AUDIO = ["audio/mpeg","audio/mp4","audio/aac","audio/ogg","audio/wav","audio/x-wav"], IMG = ["image/jpeg","image/png","image/webp"];
+const AUDIO = [], AEXT = { mp3:"audio/mpeg", m4a:"audio/mp4", mp4:"audio/mp4", aac:"audio/aac", ogg:"audio/ogg", oga:"audio/ogg", opus:"audio/ogg", wav:"audio/wav", flac:"audio/flac", webm:"audio/webm" }, IMG = ["image/jpeg","image/png","image/webp"];
 const say = (id, m, cls = "") => { const e = $(id); e.textContent = m; e.className = "st " + cls; };
 
 const unlocked = () => { try { return sessionStorage.getItem("gcbpin") === "ok"; } catch (e) { return false; } };
@@ -36,11 +36,13 @@ $("#out").onclick = async () => { await sb.auth.signOut(); try { sessionStorage.
 
 async function upload(file, types, maxMb, folder) {
   if (!file) return null;
-  if (!types.includes(file.type)) throw new Error("Tipo de ficheiro não permitido: " + file.name);
+  const ext0 = (file.name.split(".").pop() || "").toLowerCase();
+  const type = types === AUDIO ? AEXT[ext0] : file.type;
+  if (!type || (types !== AUDIO && !types.includes(type))) throw new Error(types === AUDIO ? "Formato não suportado. Usa MP3, M4A, AAC, OGG, OPUS, WAV, FLAC ou WEBM." : "Tipo de ficheiro não permitido: " + file.name);
   if (file.size > maxMb * 1048576) throw new Error(file.name + " ultrapassa " + maxMb + " MB.");
   const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
   const path = `${folder}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await sb.storage.from("media").upload(path, file, { contentType: file.type, upsert: false });
+  const { error } = await sb.storage.from("media").upload(path, file, { contentType: type, upsert: false });
   if (error) throw new Error("Falha no envio: " + error.message);
   return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
 }
