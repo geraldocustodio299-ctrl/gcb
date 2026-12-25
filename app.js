@@ -23,7 +23,7 @@ const dl = t => {
   const u = new URL(t.audio_url, location.href);
   const ext = u.pathname.split(".").pop();
   u.searchParams.set("download", `${t.artist} - ${t.title}.${ext}`);
-  return `<a class="btn alt" href="${esc(u.href)}" aria-label="Baixar ${esc(t.title)}">⬇ Baixar</a>`;
+  return `<a class="btn alt" data-dl="${esc(t.id)}" href="${esc(u.href)}" aria-label="Baixar ${esc(t.title)}">⬇ Baixar</a>`;
 };
 const row = t => `<div style="display:flex;gap:8px;align-items:center"><button class="row" style="flex:1;min-width:0" data-t="${esc(t.id)}">${cover(t.cover_url, t.title)}<div class="m"><b>${esc(t.title)}</b><span>${esc(t.artist)}${t.genre ? ", " + esc(t.genre) : ""}</span></div><i class="go">Ouvir</i></button>${dl(t)}</div>`;
 const list = a => a.length ? a.map(row).join("") : `<p class="empty">Ainda não há músicas aqui.</p>`;
@@ -78,6 +78,49 @@ au.onloadedmetadata = () => $("#du").textContent = fmt(au.duration);
 au.onended = () => { if (rep && queue.length === 1) { au.currentTime = 0; au.play(); } else if (rep || shuf || idx < queue.length - 1) step(1); };
 au.onerror = () => { if (au.getAttribute("src")) msg("Este ficheiro de áudio não está disponível."); };
 load();
+
+// Ao baixar, grava dentro do MP3 a capa, o título, o artista e o nome do blogue
+const toJpg = async url => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("capa");
+  const img = await createImageBitmap(await r.blob());
+  const k = Math.min(1, 800 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const b = await new Promise(ok => c.toBlob(ok, "image/jpeg", .9));
+  return b.arrayBuffer();
+};
+const baixar = async t => {
+  const { default: ID3Writer } = await import("https://cdn.jsdelivr.net/npm/browser-id3-writer@4.4.0/+esm");
+  const r = await fetch(t.audio_url);
+  if (!r.ok) throw new Error("audio");
+  const w = new ID3Writer(await r.arrayBuffer());
+  w.setFrame("TIT2", t.title || "").setFrame("TPE1", [t.artist]).setFrame("TALB", "Geraldo Custódio Blog")
+   .setFrame("COMM", { description: "", text: "Baixado em " + location.origin + location.pathname });
+  if (t.genre) w.setFrame("TCON", [t.genre]);
+  if (t.cover_url) {
+    try { w.setFrame("APIC", { type: 3, data: await toJpg(t.cover_url), description: "Capa" }); }
+    catch (e) { console.warn("Capa não inserida", e); }
+  }
+  w.addTag();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(w.getBlob());
+  a.download = `${t.artist} - ${t.title}.mp3`.replace(/[\\/:*?"<>|]/g, "");
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+document.addEventListener("click", async e => {
+  const l = e.target.closest("[data-dl]"); if (!l) return;
+  const t = tracks.find(x => String(x.id) === l.dataset.dl);
+  if (!t || !new URL(t.audio_url, location.href).pathname.toLowerCase().endsWith(".mp3")) return;
+  e.preventDefault();
+  if (l.dataset.busy) return;
+  l.dataset.busy = "1"; const txt = l.textContent; l.textContent = "A baixar…";
+  try { await baixar(t); }
+  catch (err) { console.error(err); location.href = l.href; }
+  finally { delete l.dataset.busy; l.textContent = txt; }
+});
 
 // Fundo animado: ondas sonoras. Mais intensas quando há música a tocar.
 (() => {
