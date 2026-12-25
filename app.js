@@ -17,14 +17,22 @@ async function load() {
 const PAL = [["#FF3D81","#8B45FF"],["#8B45FF","#00CFFF"],["#00CFFF","#20D6A0"],["#FFB627","#FF3D81"],["#20D6A0","#8B45FF"]];
 const hash = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const cover = (url, txt, cls = "cv") => { const g = PAL[hash(txt) % 5]; return url ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy">` : `<div class="${cls}" style="background:linear-gradient(135deg,${g[0]},${g[1]})">${esc((txt || "").slice(0, 1).toUpperCase())}</div>`; };
-const row = t => `<button class="row" data-t="${t.id}">${cover(t.cover_url, t.title)}<div class="m"><b>${esc(t.title)}</b><span>${esc(t.artist)}${t.genre ? ", " + esc(t.genre) : ""}</span></div><i class="go">Ouvir</i></button>`;
+// Botão de download: o parâmetro ?download= faz o Supabase Storage descarregar o ficheiro
+const dl = t => {
+  if (!t.audio_url) return "";
+  const u = new URL(t.audio_url, location.href);
+  const ext = u.pathname.split(".").pop();
+  u.searchParams.set("download", `${t.artist} - ${t.title}.${ext}`);
+  return `<a class="btn alt" href="${esc(u.href)}" aria-label="Baixar ${esc(t.title)}">⬇ Baixar</a>`;
+};
+const row = t => `<div style="display:flex;gap:8px;align-items:center"><button class="row" style="flex:1;min-width:0" data-t="${esc(t.id)}">${cover(t.cover_url, t.title)}<div class="m"><b>${esc(t.title)}</b><span>${esc(t.artist)}${t.genre ? ", " + esc(t.genre) : ""}</span></div><i class="go">Ouvir</i></button>${dl(t)}</div>`;
 const list = a => a.length ? a.map(row).join("") : `<p class="empty">Ainda não há músicas aqui.</p>`;
 const card = a => `<a href="#" data-a="${esc(a.id)}">${cover(a.photo_url, a.name, "cv")}<b>${esc(a.name)}</b></a>`;
 const grid = a => a.length ? `<div class="grid">${a.map(card).join("")}</div>` : `<p class="empty">Ainda não há artistas.</p>`;
 const err = () => failed ? `<div class="note">Não foi possível carregar os conteúdos. Confirma o ficheiro js/config.js e a ligação à internet.</div>` : "";
 
 const V = {
-  inicio: () => { const f = tracks[0]; const ft = f ? `<h2>Em destaque</h2><div class="feat">${cover(f.cover_url, f.title)}<div><p class="kick">Última publicação</p><h3>${esc(f.title)}</h3><p>${esc(f.artist)}${f.genre ? ", " + esc(f.genre) : ""}</p><button class="btn" data-t="${esc(f.id)}">Ouvir agora</button></div></div>` : ""; const g = ["Afrobeat","Kizomba","Semba","Kuduro","Amapiano","Rap","Gospel","R&amp;B"].map(x => x + "<span>/</span>").join(""); return `<section class="hero"><p class="kick">Portal de música independente</p><h1>Música de <em>Angola</em> e de África, sem fronteiras.</h1><p class="lead">Faixas, artistas e novidades, publicadas com a autorização de quem as faz.</p><div class="cta"><button class="btn" data-go="musicas">Explorar músicas</button><button class="btn alt" data-go="artistas">Ver artistas</button></div></section><div class="mq"><div>${g}${g}</div></div>${err()}${ft}<h2>Últimas músicas</h2>${list(tracks.slice(0, 8))}<h2>Artistas</h2>${grid(artists.slice(0, 6))}`; },
+  inicio: () => { const f = tracks[0]; const ft = f ? `<h2>Em destaque</h2><div class="feat">${cover(f.cover_url, f.title)}<div><p class="kick">Última publicação</p><h3>${esc(f.title)}</h3><p>${esc(f.artist)}${f.genre ? ", " + esc(f.genre) : ""}</p><button class="btn" data-t="${esc(f.id)}">Ouvir agora</button> ${dl(f)}</div></div>` : ""; const g = ["Afrobeat","Kizomba","Semba","Kuduro","Amapiano","Rap","Gospel","R&amp;B"].map(x => x + "<span>/</span>").join(""); return `<section class="hero"><p class="kick">Portal de música independente</p><h1>Música de <em>Angola</em> e de África, sem fronteiras.</h1><p class="lead">Faixas, artistas e novidades, publicadas com a autorização de quem as faz.</p><div class="cta"><button class="btn" data-go="musicas">Explorar músicas</button><button class="btn alt" data-go="artistas">Ver artistas</button></div></section><div class="mq"><div>${g}${g}</div></div>${err()}${ft}<h2>Últimas músicas</h2>${list(tracks.slice(0, 8))}<h2>Artistas</h2>${grid(artists.slice(0, 6))}`; },
   musicas: () => { const gs = ["Todas", ...new Set(tracks.map(t => t.genre).filter(Boolean))]; return `<h1>Música</h1>${err()}<div class="chips">${gs.map(g => `<button class="chip ${g === gen ? "on" : ""}" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>${list(cur())}`; },
   artistas: () => `<h1>Artistas</h1>${err()}${grid(artists)}`,
   pesquisa: () => { const n = norm(term), t = tracks.filter(x => norm(x.title + " " + x.artist + " " + x.genre).includes(n)), a = artists.filter(x => norm(x.name).includes(n)); return `<h1>Resultados para “${esc(term)}”</h1><h2>Músicas</h2>${t.length ? t.map(row).join("") : '<p class="empty">Nenhuma música encontrada.</p>'}<h2>Artistas</h2>${a.length ? grid(a) : '<p class="empty">Nenhum artista encontrado.</p>'}`; },
@@ -40,7 +48,7 @@ function render() {
   document.querySelectorAll("[data-t]").forEach(e => e.onclick = () => play(src, e.dataset.t));
   document.querySelectorAll("[data-g]").forEach(e => e.onclick = () => { gen = e.dataset.g; render(); });
   document.querySelectorAll("[data-go]").forEach(e => e.onclick = () => location.hash = e.dataset.go);
-  document.querySelectorAll("[data-a]").forEach(e => e.onclick = ev => { ev.preventDefault(); term = artists.find(x => x.id === e.dataset.a).name; $("#q").value = term; location.hash = "pesquisa"; render(); });
+  document.querySelectorAll("[data-a]").forEach(e => e.onclick = ev => { ev.preventDefault(); term = artists.find(x => x.id == e.dataset.a).name; $("#q").value = term; location.hash = "pesquisa"; render(); });
 }
 addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
 $("#q").addEventListener("input", e => { term = e.target.value.trim(); if (!term) { location.hash = "inicio"; return; } if (location.hash !== "#pesquisa") location.hash = "pesquisa"; else render(); });
@@ -48,7 +56,7 @@ $("#q").addEventListener("input", e => { term = e.target.value.trim(); if (!term
 // Leitor: fica fora da área que muda, por isso não pára ao navegar.
 const fmt = s => isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "0:00";
 const msg = m => $("#msg").textContent = m;
-function play(l, id) { queue = l.slice(); idx = queue.findIndex(t => t.id === id); load1(); }
+function play(l, id) { queue = l.slice(); idx = queue.findIndex(t => String(t.id) === id); load1(); }
 function load1() {
   const t = queue[idx]; if (!t) return;
   $("#pt").textContent = t.title; $("#pa").textContent = t.artist;
